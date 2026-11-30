@@ -3,10 +3,8 @@ using Microsoft.AspNetCore.Identity;
 
 namespace SemesterProsjekt.Models;
 
-/// <summary>
 /// Brukeren i portalen. Arver fra IdentityUser, som allerede gir
 /// e-post, passord-hash, ID osv. Her legger vi bare til navn.
-/// </summary>
 public class ApplicationUser : IdentityUser
 {
     // MaxLength begrenser kolonnelengden i databasen (via EF-migreringene).

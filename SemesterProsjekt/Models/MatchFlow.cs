@@ -66,30 +66,24 @@ public static class MatchFlow
     /// Bestemmer hvilke knapper brukeren kan se og hva neste steg er.
     public static void Prepare(ClaimsPrincipal user, MatchListItemViewModel item)
     {
-        // Kontrollerer om brukeren kan svare på et nytt forslag.
         item.CanRespond =
             item.Status == MatchStatuses.Proposed &&
             CanRespond(user, item.ProposedByUserId, item.NeedUserId, item.ResourceUserId);
 
-        // Kontrollerer om ressurseieren kan markere matchen som levert.
         item.CanDeliver =
             item.Status == MatchStatuses.Approved &&
             CanDeliver(user, item.ResourceUserId);
 
-        // Kontrollerer om behovseieren kan bekrefte mottatt levering.
         item.CanComplete =
             item.Status == MatchStatuses.Delivered &&
             CanReceive(user, item.NeedUserId);
 
-        // Kontrollerer hvem som kan avbryte en match.
-        // Ved forslag kan avsenderen avbryte, mens begge parter kan avbryte etter godkjenning.
         item.CanCancel =
             (item.Status == MatchStatuses.Proposed &&
              (user.IsInRole(AppRoles.Admin) || item.ProposedByUserId == Id(user))) ||
             (item.Status == MatchStatuses.Approved &&
              CanCancel(user, item.NeedUserId, item.ResourceUserId));
 
-        // Viser en beskrivelse av neste steg basert på status og brukerens rettigheter.
         item.NextStep = item.Status switch
         {
             MatchStatuses.Proposed =>

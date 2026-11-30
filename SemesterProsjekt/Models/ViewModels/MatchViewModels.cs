@@ -8,15 +8,13 @@ namespace SemesterProsjekt.Models.ViewModels;
 /// Inneholder informasjonen som brukeren fyller ut i skjemaet.
 public class CreateMatchViewModel
 {
-    // Sikrer at brukeren velger et gyldig behov og en gyldig ressurs.
-    // Verdien 0 betyr at ingenting er valgt.
+    
     [Range(1, int.MaxValue, ErrorMessage = "Velg et behov.")]
     public int NeedId { get; set; }
 
     [Range(1, int.MaxValue, ErrorMessage = "Velg en ressurs.")]
     public int ResourceId { get; set; }
 
-    // Kontrollerer at mengden er positiv og innenfor tillatt område.
     [Range(typeof(decimal), "0.01", "99999999.99",
         ParseLimitsInInvariantCulture = true,
         ErrorMessage = "Mengden må være større enn null.")]
@@ -25,7 +23,6 @@ public class CreateMatchViewModel
     [StringLength(500)]
     public string? Notes { get; set; }
 
-    // Inneholder valgene som vises i nedtrekksmenyene.
     public IEnumerable<SelectListItem> Needs { get; set; } = [];
     public IEnumerable<SelectListItem> Resources { get; set; } = [];
 }

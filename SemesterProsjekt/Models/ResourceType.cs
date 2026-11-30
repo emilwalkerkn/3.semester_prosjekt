@@ -8,10 +8,8 @@ namespace SemesterProsjekt.Models;
 /// </summary>
 public class ResourceType
 {
-    // Primærnøkkel, genereres av databasen.
     public int ResourceTypeId { get; set; }
 
-    // Navnet på kategorien. Må være unikt i databasen.
     [Required(ErrorMessage = "Navn på ressurstyype må fylles ut.")]
     [StringLength(80)]
     public string Name { get; set; } = "";

@@ -2,9 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SemesterProsjekt.Models.ViewModels;
 
-/// <summary>
 /// Feltene i registreringsskjemaet for nye brukere.
-/// </summary>
 public class RegisterViewModel
 {
     [Required(ErrorMessage = "Fornavn må fylles ut.")]
@@ -19,8 +17,7 @@ public class RegisterViewModel
     [EmailAddress(ErrorMessage = "Skriv inn en gyldig e-postadresse.")]
     public string Email { get; set; } = "";
 
-    // Passordkrav: 8–100 tegn, og regex-en krever minst én stor bokstav,
-    // én liten bokstav og ett tall.
+
     [Required(ErrorMessage = "Passord må fylles ut.")]
     [DataType(DataType.Password)]
     [StringLength(100, MinimumLength = 8,
@@ -39,6 +36,5 @@ public class RegisterViewModel
     [Required(ErrorMessage = "Velg aktørtype.")]
     public string Role { get; set; } = AppRoles.ResourceOwner;
 
-    // Siden brukeren skal sendes tilbake til etter registrering.
     public string? ReturnUrl { get; set; }
 }
