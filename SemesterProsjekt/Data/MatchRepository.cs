@@ -113,6 +113,8 @@ public class MatchRepository : IMatchRepository
             "SELECT * FROM `Match` WHERE MatchId = @MatchId;",
             new { MatchId = id });
     }
+    
+    ///  Leser reservasjoner med mulighet for å utelate matchen som behandles
 
     public async Task<IEnumerable<MatchReservation>> GetReservationsAsync()
     {
@@ -152,6 +154,7 @@ public class MatchRepository : IMatchRepository
     }
 
 
+    /// Låser behovet og ressursen mens tilgjengelighey og aktive diplikater kontroleres.
     /// Lagrer en ny match og returnerer den genererte ID-en.
 
     public async Task<int> CreateAsync(Match match)
@@ -160,8 +163,6 @@ public class MatchRepository : IMatchRepository
         connection.Open();
         using var transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted);
 
-        // Samme låserekkefølge som ved godkjenning/fullføring hindrer at
-        // en registrering blir brukt mens en annen forespørsel løser den.
         var need = await connection.QuerySingleOrDefaultAsync<Need>(
             "SELECT * FROM Needs WHERE NeedId = @NeedId FOR UPDATE;", match, transaction);
         var resource = await connection.QuerySingleOrDefaultAsync<Resource>(
@@ -192,8 +193,10 @@ public class MatchRepository : IMatchRepository
     
 
     
-    /// Endrer match, behov og beholdning i én transaksjon: enten lagres alt,
-    /// eller ingenting. Radlåsene hindrer dobbel levering og overbooking.
+    /// Utfører en gyldig statusovergang fra forventet status i én transaksjon med radlåser.
+    /// Ved fullføring trekkes tildelt mengde fra registreringer med angitt mengde.
+    /// Behov uten angitt mengde markeres som løst, og åpne forslag avslås
+    /// hvis behovet er løst eller ressursen er oppbrukt.
    
     public async Task<bool> TryUpdateStatusAsync(
         int id,
@@ -245,8 +248,7 @@ public class MatchRepository : IMatchRepository
             }
             else
             {
-                // Bare målbare registreringer får mengden redusert. Et behov
-                // uten mengde regnes som løst når den avtalte leveringen er fullført.
+
                 var needLeft = need.Quantity - quantity;
                 var resourceLeft = resource.Quantity - quantity;
                 var resolved = !need.Quantity.HasValue || needLeft <= 0;
@@ -260,8 +262,6 @@ public class MatchRepository : IMatchRepository
                     new { resource.ResourceId, Quantity = resourceLeft,
                         Status = depleted ? "Unavailable" : resource.Status }, transaction);
 
-                // Andre åpne forslag blir uaktuelle når behovet er løst eller
-                // ressursen er oppbrukt. Godkjente avtaler beholdes.
                 await connection.ExecuteAsync(
                     """
                     UPDATE `Match` SET Status = @Declined, ResolvedAt = @ResolvedAt,

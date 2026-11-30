@@ -27,29 +27,20 @@ public class NeedRepository : INeedRepository
   
     public async Task<IEnumerable<Need>> GetAllAsync(string sortBy = "newest")
     {
-        // using sørger for at tilkoblingen frigjøres når metoden avsluttes.
         using var connection = _connectionFactory.CreateConnection();
 
-        // Sorteringen velges fra faste SQL-uttrykk.
-        // Brukerens tekst settes ikke direkte inn i SQL-spørringen.
-        // Ukjente valg bruker standardsorteringen.
         var orderBy = sortBy switch
         {
-            // Tidligste frist først. Behov uten frist plasseres sist.
             "deadline" => "n.Deadline IS NULL, n.Deadline ASC",
             "neededFrom" => "n.NeededFrom IS NULL, n.NeededFrom ASC",
 
-            // FIELD angir en bestemt rekkefølge for de kjente prioritetene.
             "priority" => "FIELD(n.Priority, 'Critical', 'High', 'Normal', 'Low')",
 
-            // Sorterer etter statustekst, deretter høyest ID innen samme status.
             "status" => "n.Status ASC, n.NeedId DESC",
 
             _ => "n.NeedId DESC"
         };
 
-        // LEFT JOIN beholder behovet i resultatet selv om typen mangler.
-        // Aliaset NeedTypeName samsvarer med egenskapen i Need-modellen.
         var sql = $"""
             SELECT
                 n.NeedId,
@@ -105,8 +96,6 @@ public class NeedRepository : INeedRepository
             WHERE n.NeedId = @NeedId;
             """;
 
-        // ID-en sendes som parameter fremfor å settes inn i SQL-teksten.
-        // Dette skiller data fra SQL-kode og beskytter mot SQL-injeksjon her.
         return await connection.QuerySingleOrDefaultAsync<Need>(
             sql,
             new { NeedId = id }
@@ -172,8 +161,6 @@ public class NeedRepository : INeedRepository
             SELECT LAST_INSERT_ID();
             """;
 
-        // Dapper henter parameterverdiene fra need-objektet.
-        // LAST_INSERT_ID() henter ID-en fra innsettingen på samme tilkobling.
         return await connection.ExecuteScalarAsync<int>(sql, need);
     }
 

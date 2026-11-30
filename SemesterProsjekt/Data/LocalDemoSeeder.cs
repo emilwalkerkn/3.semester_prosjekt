@@ -1,16 +1,11 @@
-
 using Microsoft.AspNetCore.Identity;
 using SemesterProsjekt.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace SemesterProsjekt.Data;
 
-/// Oppretter lokale testbrukere med ulike roller.
-/// Brukes til å teste innlogging og tilgangsstyring i portalen.
-/// Oppretter ikke behov, ressurser eller matcher.
 public static class LocalDemoSeeder
 {
-    // Faste e-postadresser for de tre testbrukerne.
     private const string AdminEmail = "admin@kriseportal.local";
     private const string NeedsActorEmail = "behov@kriseportal.local";
     private const string ResourceOwnerEmail = "ressurs@kriseportal.local";
@@ -18,19 +13,17 @@ public static class LocalDemoSeeder
     private const string DemoOrganizationName = "Kriseportal Demoorganisasjon";
     private const string DemoOrganizationDomain = "kriseportal.local";
 
-    /// Oppretter testbrukerne dersom LocalDemo er aktivert.
-    /// Eksisterende brukere blir ikke opprettet på nytt.
+    /// Klargjør demobrukere og rollene deres når LocalDemo er aktivert.
+    /// Demoorganisasjonen og organisasjonsadministratoren klargjøres bare i utviklingsmiljøet.
     public static async Task SeedAsync(
         IServiceProvider services,
         IConfiguration configuration)
     {
-        // Kontrollerer om opprettelse av testbrukere er aktivert.
         if (!configuration.GetValue<bool>("LocalDemo:Enabled"))
         {
             return;
         }
 
-        // Henter passordet fra konfigurasjonen.
         var password = configuration["LocalDemo:Password"];
 
         if (string.IsNullOrWhiteSpace(password))
@@ -39,97 +32,92 @@ public static class LocalDemoSeeder
                 "LocalDemo er aktivert, men LocalDemo:Password mangler.");
         }
 
-        // Oppretter et eget tjenesteområde for Identity.
         using var scope = services.CreateScope();
 
         var userManager = scope.ServiceProvider
             .GetRequiredService<UserManager<ApplicationUser>>();
 
-        // En fast organisasjonsadministrator skal bare opprettes i et lokalt utviklingsmiljø.
-var environment = scope.ServiceProvider
-    .GetRequiredService<IWebHostEnvironment>();
+        var environment = scope.ServiceProvider
+            .GetRequiredService<IWebHostEnvironment>();
 
-if (environment.IsDevelopment())
-{
-    var db = scope.ServiceProvider
-        .GetRequiredService<ApplicationDbContext>();
-
-    var organization = await db.Organizations
-        .SingleOrDefaultAsync(o => o.Name == DemoOrganizationName);
-
-    if (organization is null)
-    {
-        organization = new Organization
+        if (environment.IsDevelopment())
         {
-            Name = DemoOrganizationName,
-            Status = "Approved",
-            AllowedEmailDomain = DemoOrganizationDomain
-        };
+            var db = scope.ServiceProvider
+                .GetRequiredService<ApplicationDbContext>();
 
-        db.Organizations.Add(organization);
-        await db.SaveChangesAsync();
-    }
-    else if (organization.Status != "Approved" ||
-             organization.AllowedEmailDomain != DemoOrganizationDomain)
-    {
-        throw new InvalidOperationException(
-            "Demoorganisasjonen har uventet status eller e-postdomene.");
-    }
+            var organization = await db.Organizations
+                .SingleOrDefaultAsync(o => o.Name == DemoOrganizationName);
 
-    var orgAdmin = await userManager.FindByEmailAsync(
-        OrganizationAdminEmail);
+            if (organization is null)
+            {
+                organization = new Organization
+                {
+                    Name = DemoOrganizationName,
+                    Status = "Approved",
+                    AllowedEmailDomain = DemoOrganizationDomain
+                };
 
-    if (orgAdmin is null)
-    {
-        orgAdmin = new ApplicationUser
-        {
-            UserName = OrganizationAdminEmail,
-            Email = OrganizationAdminEmail,
-            EmailConfirmed = true,
-            FirstName = "Demo",
-            LastName = "Organisasjonsadministrator",
-            OrganizationId = organization.OrganizationId
-        };
+                db.Organizations.Add(organization);
+                await db.SaveChangesAsync();
+            }
+            else if (organization.Status != "Approved" ||
+                     organization.AllowedEmailDomain != DemoOrganizationDomain)
+            {
+                throw new InvalidOperationException(
+                    "Demoorganisasjonen har uventet status eller e-postdomene.");
+            }
 
-        var createResult = await userManager.CreateAsync(
-            orgAdmin, password);
+            var orgAdmin = await userManager.FindByEmailAsync(
+                OrganizationAdminEmail);
 
-        EnsureSucceeded(
-            createResult,
-            $"opprette demobrukeren {OrganizationAdminEmail}");
-    }
-    else if (orgAdmin.OrganizationId != organization.OrganizationId)
-    {
-        // Ikke gi en eksisterende konto administratorrettigheter uten at den allerede tilhører riktig organisasjon.
-        throw new InvalidOperationException(
-            "E-postadressen til demoorganisasjonsadministratoren er allerede i bruk.");
-    }
+            if (orgAdmin is null)
+            {
+                orgAdmin = new ApplicationUser
+                {
+                    UserName = OrganizationAdminEmail,
+                    Email = OrganizationAdminEmail,
+                    EmailConfirmed = true,
+                    FirstName = "Demo",
+                    LastName = "Organisasjonsadministrator",
+                    OrganizationId = organization.OrganizationId
+                };
 
-    if (!await userManager.IsInRoleAsync(
-            orgAdmin, AppRoles.OrganizationAdmin))
-    {
-        var roleResult = await userManager.AddToRoleAsync(
-            orgAdmin, AppRoles.OrganizationAdmin);
+                var createResult = await userManager.CreateAsync(
+                    orgAdmin, password);
 
-        EnsureSucceeded(
-            roleResult,
-            "tildele OrganizationAdmin til demobrukeren");
-    }
-    // Demo-organisasjonsadministratoren skal også kunne registrere behov.
-    if (!await userManager.IsInRoleAsync(
-            orgAdmin, AppRoles.NeedsActor))
-    {
-        var roleResult = await userManager.AddToRoleAsync(
-            orgAdmin, AppRoles.NeedsActor);
+                EnsureSucceeded(
+                    createResult,
+                    $"opprette demobrukeren {OrganizationAdminEmail}");
+            }
+            else if (orgAdmin.OrganizationId != organization.OrganizationId)
+            {
+                throw new InvalidOperationException(
+                    "E-postadressen til demoorganisasjonsadministratoren er allerede i bruk.");
+            }
 
-        EnsureSucceeded(
-            roleResult,
-            "tildele Behovsaktør til demo-organisasjonsadministratoren");
-    }
-}
+            if (!await userManager.IsInRoleAsync(
+                    orgAdmin, AppRoles.OrganizationAdmin))
+            {
+                var roleResult = await userManager.AddToRoleAsync(
+                    orgAdmin, AppRoles.OrganizationAdmin);
 
+                EnsureSucceeded(
+                    roleResult,
+                    "tildele OrganizationAdmin til demobrukeren");
+            }
 
-        // Oppretter eller finner testbrukeren for administrator.
+            if (!await userManager.IsInRoleAsync(
+                    orgAdmin, AppRoles.NeedsActor))
+            {
+                var roleResult = await userManager.AddToRoleAsync(
+                    orgAdmin, AppRoles.NeedsActor);
+
+                EnsureSucceeded(
+                    roleResult,
+                    "tildele Behovsaktør til demo-organisasjonsadministratoren");
+            }
+        }
+
         await GetOrCreateUserAsync(
             userManager,
             AdminEmail,
@@ -138,7 +126,6 @@ if (environment.IsDevelopment())
             AppRoles.Admin,
             password);
 
-        // Oppretter eller finner testbrukeren for offentlig aktør.
         await GetOrCreateUserAsync(
             userManager,
             NeedsActorEmail,
@@ -147,7 +134,6 @@ if (environment.IsDevelopment())
             AppRoles.NeedsActor,
             password);
 
-        // Oppretter eller finner testbrukeren for ressurseier.
         await GetOrCreateUserAsync(
             userManager,
             ResourceOwnerEmail,
@@ -157,9 +143,7 @@ if (environment.IsDevelopment())
             password);
     }
 
-    /// Finner en eksisterende testbruker eller oppretter en ny.
-    /// Sørger for at brukeren har riktig rolle i systemet.
-    /// Eksisterende passord og profilopplysninger endres ikke.
+    /// Finner eller oppretter en demobruker og tildeler den angitte rollen ved behov.
     private static async Task<ApplicationUser> GetOrCreateUserAsync(
         UserManager<ApplicationUser> userManager,
         string email,
@@ -168,7 +152,6 @@ if (environment.IsDevelopment())
         string role,
         string password)
     {
-        // Sjekker om brukeren allerede finnes i databasen.
         var user = await userManager.FindByEmailAsync(email);
 
         if (user is null)
@@ -177,15 +160,11 @@ if (environment.IsDevelopment())
             {
                 UserName = email,
                 Email = email,
-
-                // Testbrukerne markeres som bekreftet uten e-postutsending.
                 EmailConfirmed = true,
                 FirstName = firstName,
                 LastName = lastName
             };
 
-
-            // Identity oppretter brukeren og lagrer passordet sikkert.
             var createResult = await userManager.CreateAsync(user, password);
 
             EnsureSucceeded(
@@ -193,7 +172,6 @@ if (environment.IsDevelopment())
                 $"opprette demobrukeren {email}");
         }
 
-        // Kontrollerer at brukeren har riktig rolle.
         if (!await userManager.IsInRoleAsync(user, role))
         {
             var roleResult = await userManager.AddToRoleAsync(user, role);
@@ -203,13 +181,11 @@ if (environment.IsDevelopment())
                 $"gi rollen {role} til {email}");
         }
 
-
         return user;
     }
 
-
-    /// Kontrollerer om en Identity-operasjon ble gjennomført.
-    /// Kaster en feilmelding dersom opprettelse eller rolletildeling mislykkes.
+    
+    /// Kaster et unntak med feilmeldingene fra Identity hvis operasjonen mislykkes.
     private static void EnsureSucceeded(
         IdentityResult result,
         string operation)
@@ -219,7 +195,6 @@ if (environment.IsDevelopment())
             return;
         }
 
-        // Samler feilmeldingene fra Identity.
         var errors = string.Join(
             ", ",
             result.Errors.Select(error => error.Description));
@@ -227,5 +202,4 @@ if (environment.IsDevelopment())
         throw new InvalidOperationException(
             $"Kunne ikke {operation}: {errors}");
     }
-
 }
