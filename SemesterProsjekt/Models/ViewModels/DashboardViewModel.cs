@@ -1,12 +1,10 @@
 namespace SemesterProsjekt.Models;
 
-/// <summary>
 /// Data til forsiden (dashboardet): totalt antall behov og ressurser,
 /// pluss de nyeste registreringene. Fylles i HomeController.Index.
-/// </summary>
 public class DashboardViewModel
 {
-    // Antall registrerte behov og ressurser totalt.
+    // Antall regisrerte behov og ressurser totalt.
     public int TotalNeeds { get; set; }
     public int TotalResources { get; set; }
 

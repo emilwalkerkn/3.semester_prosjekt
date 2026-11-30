@@ -2,20 +2,15 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SemesterProsjekt.Models.ViewModels;
 
-/// <summary>
 /// Samler informasjonen som vises på innstillingssiden.
-/// </summary>
 public class SettingsPageViewModel
 {
-    // Siden har to separate skjemaer: ett for profil og ett for passord.
     public ProfileSettingsViewModel Profile { get; set; } = new();
 
     public PasswordSettingsViewModel Password { get; set; } = new();
 }
 
-/// <summary>
 /// Skjemaet for å endre navn og e-post.
-/// </summary>
 public class ProfileSettingsViewModel
 {
     [Required(ErrorMessage = "Fornavn må fylles ut.")]
@@ -31,13 +26,10 @@ public class ProfileSettingsViewModel
     [Display(Name = "E-postadresse")]
     public string Email { get; set; } = "";
 
-    // Brukerens rolle, kun for visning. "Bruker" hvis brukeren ikke har noen rolle.
     public string Role { get; set; } = "Bruker";
 }
 
-/// <summary>
 /// Skjemaet for å bytte passord.
-/// </summary>
 public class PasswordSettingsViewModel
 {
     // Nåværende passord kreves for å bekrefte at det er brukeren selv som bytter.

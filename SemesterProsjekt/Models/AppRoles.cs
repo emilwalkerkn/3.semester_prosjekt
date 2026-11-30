@@ -1,9 +1,7 @@
 namespace SemesterProsjekt.Models;
 
-/// <summary>
 /// Samler navnene på rollene i portalen på ett sted, slik at vi slipper
 /// å skrive rollenavnene som løse tekststrenger rundt i koden.
-/// </summary>
 public static class AppRoles
 {
     // Administrator med full tilgang i portalen.
