@@ -13,8 +13,6 @@ public class ResourceRepository : IResourceRepository
     private readonly IDbConnectionFactory _connectionFactory;
 
    
-    /// Mottar tilkoblingsfabrikken gjennom dependency injection.
-    /// Fabrikken oppretter en egen databasetilkobling for hver metode.
  
     public ResourceRepository(IDbConnectionFactory connectionFactory)
     {
@@ -27,11 +25,8 @@ public class ResourceRepository : IResourceRepository
  
     public async Task<IEnumerable<Resource>> GetAllAsync()
     {
-        // using sørger for at tilkoblingen frigjøres når metoden avsluttes.
         using var connection = _connectionFactory.CreateConnection();
 
-        // LEFT JOIN beholder ressursen i resultatet selv om typen mangler.
-        // Aliaset ResourceTypeName samsvarer med egenskapen i Resource-modellen.
         const string sql = """
             SELECT
                 r.ResourceId,
@@ -84,8 +79,6 @@ public class ResourceRepository : IResourceRepository
             WHERE r.ResourceId = @ResourceId;
             """;
 
-        // ID-en sendes som parameter fremfor å settes inn i SQL-teksten.
-        // Dette skiller data fra SQL-kode og beskytter mot SQL-injeksjon her.
         return await connection.QuerySingleOrDefaultAsync<Resource>(
             sql,
             new { ResourceId = id }
@@ -133,8 +126,6 @@ public class ResourceRepository : IResourceRepository
             SELECT LAST_INSERT_ID();
             """;
 
-        // Dapper henter parameterverdiene fra resource-objektet.
-        // LAST_INSERT_ID() henter ID-en fra innsettingen på samme tilkobling.
         return await connection.ExecuteScalarAsync<int>(sql, resource);
     }
 

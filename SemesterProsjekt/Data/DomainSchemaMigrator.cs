@@ -14,14 +14,12 @@ public static class DomainSchemaMigrator
     private static readonly string[] TablesWithIdentityUserId = ["Needs", "Resources"];
 
    
-    /// Undersøker eksisterende fagtabeller og utfører nødvendige tilpasninger.
-    /// Forutsetter at tabellene allerede finnes.
-    /// Konverterer datatypen til UserId, men kobler ikke gamle bruker-ID-er
-    /// til nye Identity-kontoer.
+    /// Konverterer UserId til tekst i Needs og Resources, oppdaterer Match
+    /// og oppretter Notifications ved behov. Eksisterende bruker-ID-er
+    /// konverteres til tekst uten å kobles til nye Identity-kontoer.
    
     public static async Task MigrateAsync(IServiceProvider services)
     {
-        // Oppretter et eget tjenesteområde for oppstartsjobben.
         using var scope = services.CreateScope();
 
         var connectionFactory = scope.ServiceProvider
@@ -31,8 +29,6 @@ public static class DomainSchemaMigrator
 
         foreach (var tableName in TablesWithIdentityUserId)
         {
-            // INFORMATION_SCHEMA inneholder metadata om databasens struktur.
-            // DATABASE() begrenser oppslaget til databasen i den aktive tilkoblingen.
             const string columnTypeSql = """
                 SELECT DATA_TYPE
                 FROM INFORMATION_SCHEMA.COLUMNS
@@ -51,7 +47,6 @@ public static class DomainSchemaMigrator
                     $"Fant ikke UserId-kolonnen i tabellen {tableName}.");
             }
 
-            // Kolonner som allerede bruker varchar, hoppes over.
             if (string.Equals(
                 currentType,
                 "varchar",
@@ -60,7 +55,6 @@ public static class DomainSchemaMigrator
                 continue;
             }
 
-            // Finner fremmednøkler på UserId som må fjernes før typen endres.
             const string foreignKeySql = """
                 SELECT kcu.CONSTRAINT_NAME
                 FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu
@@ -80,15 +74,10 @@ public static class DomainSchemaMigrator
 
             foreach (var foreignKeyName in foreignKeys)
             {
-                // Tabellenavnet kommer fra den faste listen.
-                // Fremmednøkkelnavnet hentes fra databasens metadata.
-                // Disse navnene kommer ikke fra et brukerskjema.
                 await connection.ExecuteAsync(
                     $"ALTER TABLE `{tableName}` DROP FOREIGN KEY `{foreignKeyName}`;");
             }
-
-            // Endrer kolonnen til tekstformat for Identity-baserte bruker-ID-er.
-            // Fremmednøklene som ble fjernet, opprettes ikke på nytt her.
+            
             await connection.ExecuteAsync(
                 $"ALTER TABLE `{tableName}` MODIFY COLUMN UserId VARCHAR(255) NOT NULL;");
         }
@@ -98,12 +87,12 @@ public static class DomainSchemaMigrator
     }
 
    
-    /// Tilpasser eldre Match-tabeller til feltene MatchedAt, ResolvedAt og Notes.
-    /// Beholder det eldre feltet AssignedQuantity dersom det finnes.
+    /// Oppdaterer kolonner og indekser i Match-tabellen.
+    /// Ved opprettelse av MatchedAt hentes verdien fra CreatedAt for eldre rader.
+    /// En eldre tildelt mengde på 0 konverteres til NULL for å angi ukjent mengde.
    
     private static async Task MigrateMatchTableAsync(IDbConnection connection)
     {
-        // Legger til forslagsstiller uten å gjette hvem som opprettet eldre matcher.
         if (!await ColumnExistsAsync(connection, "Match", "ProposedByUserId"))
         {
             await connection.ExecuteAsync(
@@ -112,12 +101,9 @@ public static class DomainSchemaMigrator
 
         if (!await ColumnExistsAsync(connection, "Match", "MatchedAt"))
         {
-            // Oppretter først feltet som valgfritt, slik at eldre rader kan fylles ut.
             await connection.ExecuteAsync(
                 "ALTER TABLE `Match` ADD COLUMN MatchedAt DATETIME NULL;");
-
-            // Forutsetter at den eldre tabellen har CreatedAt.
-            // Tidspunktene kopieres før det nye feltet gjøres obligatorisk.
+            
             await connection.ExecuteAsync(
                 "UPDATE `Match` SET MatchedAt = CreatedAt WHERE MatchedAt IS NULL;");
 
@@ -125,7 +111,6 @@ public static class DomainSchemaMigrator
                 "ALTER TABLE `Match` MODIFY COLUMN MatchedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;");
         }
 
-        // Avslutningstidspunktet kan være tomt for aktive matcher.
         if (!await ColumnExistsAsync(connection, "Match", "ResolvedAt"))
         {
             await connection.ExecuteAsync(
@@ -145,8 +130,6 @@ public static class DomainSchemaMigrator
         }
         else
         {
-            // Eldre standardverdi 0 betyr ukjent mengde. Ingen beholdning trekkes
-            // retroaktivt; eldre godkjente matcher beregnes ved fullføring.
             await connection.ExecuteAsync(
                 "ALTER TABLE `Match` MODIFY COLUMN AssignedQuantity DECIMAL(10,2) NULL DEFAULT NULL;");
             await connection.ExecuteAsync(
@@ -159,7 +142,6 @@ public static class DomainSchemaMigrator
                 "ALTER TABLE `Match` ADD COLUMN AssignedUnit VARCHAR(50) NULL;");
         }
 
-        // Nye felt er nullable: eldre matcher beholder historikken sin.
         var deliveryColumns = new Dictionary<string, string>
         {
             ["DeliveryAt"] = "DATETIME NULL", ["DeliveredAt"] = "DATETIME NULL",
@@ -170,15 +152,13 @@ public static class DomainSchemaMigrator
             if (!await ColumnExistsAsync(connection, "Match", column.Key))
                 await connection.ExecuteAsync($"ALTER TABLE `Match` ADD COLUMN `{column.Key}` {column.Value};");
 
-        // Avslåtte/avbrutte forespørsler kan sendes på nytt. Aktive duplikater
-        // hindres inne i repositoryets transaksjon med lås på behov og ressurs.
+    
         await connection.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_Match_Need_Resource ON `Match` (NeedId, ResourceId);");
         if (await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Match' AND INDEX_NAME = 'UQ_Match_Need_Resource';") > 0)
             await connection.ExecuteAsync("ALTER TABLE `Match` DROP INDEX UQ_Match_Need_Resource;");
     }
 
-    /// Oppretter tabellen for varsler dersom den ikke finnes.
-    /// IF NOT EXISTS gjør at dette trygt kan kjøres ved hver oppstart.
+    /// Oppretter varseltabellen dersom den mangler.
     private static async Task CreateNotificationTableAsync(IDbConnection connection)
     {
         await connection.ExecuteAsync("""
@@ -195,8 +175,8 @@ public static class DomainSchemaMigrator
     }
 
    
-    /// Undersøker om en kolonne finnes i en tabell i den aktive databasen.
-    /// Brukes før opprettelse eller tilpasning av felter.
+    /// Sjekker om kolonnen finnes i den angitte tabellen i den aktive databasen.
+
    
     private static async Task<bool> ColumnExistsAsync(
         IDbConnection connection,
@@ -210,9 +190,7 @@ public static class DomainSchemaMigrator
               AND TABLE_NAME = @TableName
               AND COLUMN_NAME = @ColumnName;
             """;
-
-        // Tabell- og kolonnenavn brukes som søkeverdier i metadataoppslaget.
-        // Dapper konverterer antallet treff til en boolsk verdi.
+        
         return await connection.ExecuteScalarAsync<bool>(sql, new
         {
             TableName = tableName,
