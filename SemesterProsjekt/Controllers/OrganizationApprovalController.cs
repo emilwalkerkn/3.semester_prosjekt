@@ -30,11 +30,11 @@ public class OrganizationApprovalController : Controller
         _emailSender = emailSender;
         _configuration = configuration;
     }
-    
-    // Henter alle organisasjoner med status "Pending" fra databasen, sortert etter opprettelsesdato.
+
+
     [HttpGet]
     public async Task<IActionResult> Index()
-    {   
+    {   // Henter alle organisasjoner med status "Pending" fra databasen, sortert etter opprettelsesdato.
         var pendingOrganizations = await _context.Organizations
             .Where(o => o.Status == "Pending")
             .OrderBy(o => o.CreatedAt)
@@ -65,9 +65,11 @@ public class OrganizationApprovalController : Controller
         if (organization == null)
             return NotFound();
 
+        // Bare organisasjoner som venter, kan godkjennes.
         if (organization.Status != "Pending")
             return Conflict("Organisasjonen er allerede behandlet.");
 
+        // Kontroller kontaktpersonens e-postdomene.
         if (string.IsNullOrWhiteSpace(organization.ContactEmail) ||
             string.IsNullOrWhiteSpace(organization.AllowedEmailDomain) ||
             !OrganizationEmailDomainService.IsAllowed(
@@ -164,6 +166,7 @@ public class OrganizationApprovalController : Controller
         }
         catch
         {
+            // Transaksjonen blir rullet tilbake når den avslutte uten CommitAsync().
             TempData["Error"] =
                 "Organisasjonen kunne ikke godkjennes fordi " +
                 "invitasjonen ikke kunne sendes.";
@@ -192,6 +195,7 @@ public class OrganizationApprovalController : Controller
         if (organization == null)
             return NotFound();
 
+        // Bare organisasjoner som venter, kan avslås.
         if (organization.Status != "Pending")
             return Conflict("Organisasjonen er allerede behandlet.");
 
