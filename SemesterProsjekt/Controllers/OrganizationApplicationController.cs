@@ -24,6 +24,7 @@ public class OrganizationApplicationController : Controller
         _context = context;
     }
 
+    // Viser søknadsskjemaet for organisasjoner uten krav om innlogging.
     [AllowAnonymous]
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -36,7 +37,6 @@ public class OrganizationApplicationController : Controller
 
         var organizationNumber = model.OrganizationNumber.Trim();
 
-        // Unngå at samme organisasjon registreres flere ganger.
         var alreadyExists = await _context.Organizations
             .AnyAsync(o => o.OrganizationNumber == organizationNumber);
 

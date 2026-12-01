@@ -133,7 +133,6 @@ public class HomeController : Controller
 
         var need = new Need
         {
-            // Eierens ID hentes fra innloggingen fremfor skjemaet.
             UserId = CurrentUserId,
             NeedTypeId = model.NeedTypeId!.Value,
             Title = model.Title,
@@ -184,7 +183,6 @@ public class HomeController : Controller
 
         var resource = new Resource
         {
-            // Brukeren kan ikke velge en annen eier gjennom skjemaet.
             UserId = CurrentUserId,
             ResourceTypeId = model.ResourceTypeId,
             Title = model.Title,
@@ -236,8 +234,6 @@ public class HomeController : Controller
     [AllowAnonymous]
     public IActionResult Forside()
     {
-        // Brukere som allerede er logget inn, trenger ikke forsiden.
-        // De sendes rett til portalens hjemmeside.
         if (User.Identity?.IsAuthenticated == true)
         {
             return RedirectToAction(nameof(Index));
@@ -296,7 +292,6 @@ public class HomeController : Controller
             return NotFound();
         }
 
-        // Riktig rolle alene gir ikke tilgang til å endre andres behov.
         if (need.UserId != CurrentUserId && !User.IsInRole(AppRoles.Admin))
         {
             return Forbid();
