@@ -15,6 +15,10 @@ public class AccountController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+
+    
+    /// Mottar Identity-tjenestene gjennom dependency injection.
+    /// Controlleren bruker disse fremfor å håndtere passord og innlogging selv.
   
     public AccountController(
         UserManager<ApplicationUser> userManager,
@@ -53,6 +57,8 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
+        // Skjulte skjemafelt kan endres av brukeren.
+        // Derfor kontrolleres returadressen også ved innsending.
         model.ReturnUrl = SafeReturnUrl(model.ReturnUrl);
 
         if (!ModelState.IsValid)
@@ -60,6 +66,8 @@ public class AccountController : Controller
             return View(model);
         }
 
+        // Bare roller som er tillatt ved selvregistrering godtas.
+        // Dette hindrer at noen sender inn administratorrollen fra skjemaet.
         if (!AppRoles.SelfServiceRoles.Contains(model.Role))
         {
             ModelState.AddModelError(nameof(model.Role), "Ugyldig aktørtype.");
@@ -82,6 +90,8 @@ public class AccountController : Controller
 
             if (!roleResult.Succeeded)
             {
+                // Forsøker å fjerne den nye brukeren dersom rolletildelingen feiler,
+                // slik at registreringen ikke etterlater en konto uten valgt rolle.
                 await _userManager.DeleteAsync(user);
 
                 foreach (var error in roleResult.Errors)
@@ -91,11 +101,13 @@ public class AccountController : Controller
 
                 return View(model);
             }
-            
+
+            // Oppretter en innloggingscookie uten å velge varig innlogging.
             await _signInManager.SignInAsync(user, isPersistent: false);
             return RedirectToLocal(model.ReturnUrl);
         }
 
+        // Feil fra Identity sendes tilbake til registreringsskjemaet.
         foreach (var error in result.Errors)
         {
             ModelState.AddModelError(string.Empty, error.Description);
@@ -133,6 +145,7 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel model)
     {
+        // Returadressen kontrolleres på nytt fordi den kommer fra skjemaet.
         model.ReturnUrl = SafeReturnUrl(model.ReturnUrl);
 
         if (!ModelState.IsValid)
@@ -159,6 +172,8 @@ public class AccountController : Controller
         }
         else
         {
+            // Samme feilmelding brukes ved feil e-post og feil passord,
+            // slik at meldingen ikke avslører om kontoen finnes.
             ModelState.AddModelError(
                 string.Empty,
                 "E-post eller passord er feil.");

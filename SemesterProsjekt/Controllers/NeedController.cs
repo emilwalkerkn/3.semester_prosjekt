@@ -8,9 +8,9 @@ using SemesterProsjekt.Models;
 namespace SemesterProsjekt.Controllers;
 
 
-// Håndterer visning og behandling av behov for innloggede brukere.
-// Databasetilgang skjer gjennom INeedRepository.
-// Endringer krever riktig rolle og at brukeren eier behovet eller er administrator.
+/// Håndterer visning og behandling av behov for innloggede brukere.
+/// Databasetilgang skjer gjennom INeedRepository.
+/// Endringer krever riktig rolle og at brukeren eier behovet eller er administrator.
 
 
 [Authorize(Roles = AppRoles.NeedsActor + "," + AppRoles.Admin)]
@@ -19,8 +19,8 @@ public class NeedController : Controller
     private readonly INeedRepository _needRepository;
     
     
-    // Mottar repositoryet gjennom dependency injection, slik at controlleren
-    // kan hente og lagre behov uten å håndtere SQL eller databasetilkoblinger.
+    /// Mottar repositoryet gjennom dependency injection, slik at controlleren
+    /// kan hente og lagre behov uten å håndtere SQL eller databasetilkoblinger.
 
     public NeedController(INeedRepository needRepository)
     {
@@ -28,8 +28,8 @@ public class NeedController : Controller
     }
     
     
-    // Viser aktive behov eller historikk basert på valgt visning.
-    // Bruker samme søk, filtrering og kart for begge visningene.
+    /// Viser aktive behov eller historikk basert på valgt visning.
+    /// Bruker samme søk, filtrering og kart for begge visningene.
     public async Task<IActionResult> Overview(
         string sortBy = "newest",
         string? search = null,
@@ -78,8 +78,8 @@ public class NeedController : Controller
 
     
     
-    // Viser et tomt registreringsskjema med behovstyper hentet fra databasen.
-    // Bare behovsaktører og administratorer kan registrere behov.
+    /// Viser et tomt registreringsskjema med behovstyper hentet fra databasen.
+    /// Bare behovsaktører og administratorer kan registrere behov.
 
     [Authorize(Roles = AppRoles.NeedsActor + "," + AppRoles.Admin)]
     [HttpGet]
@@ -91,8 +91,8 @@ public class NeedController : Controller
     }
     
     
-    // Validerer skjemaet og lagrer et nytt behov på den innloggede brukeren.
-    // Ved vellykket lagring videresendes brukeren til bekreftelsessiden.
+    /// Validerer skjemaet og lagrer et nytt behov på den innloggede brukeren.
+    /// Ved vellykket lagring videresendes brukeren til bekreftelsessiden.
 
     [Authorize(Roles = AppRoles.NeedsActor + "," + AppRoles.Admin)]
     [HttpPost]
@@ -101,6 +101,7 @@ public class NeedController : Controller
     {
         if (!ModelState.IsValid)
         {
+            // Nedtrekksvalgene må lastes på nytt når skjemaet vises med feil.
             await LoadNeedTypesAsync(model);
             return View(model);
         }
@@ -113,18 +114,18 @@ public class NeedController : Controller
     }
 
     
-    // Viser bekreftelsen for et registrert behov.
+    /// Viser bekreftelsen for et registrert behov.
     public async Task<IActionResult> Result(int id) =>
         await ShowNeedAsync(id, nameof(Result));
 
     
-    // Viser detaljene for et behov.
+    /// Viser detaljene for et behov.
     public async Task<IActionResult> Details(int id) =>
         await ShowNeedAsync(id, nameof(Details));
 
     
-    // Henter et eksisterende behov og viser redigeringsskjemaet.
-    // Bare eieren eller en administrator med riktig rolle får tilgang.
+    /// Henter et eksisterende behov og viser redigeringsskjemaet.
+    /// Bare eieren eller en administrator med riktig rolle får tilgang.
     [Authorize(Roles = AppRoles.NeedsActor + "," + AppRoles.Admin)]
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
@@ -139,9 +140,9 @@ public class NeedController : Controller
     }
 
     
-    // Validerer og lagrer endringer på et eksisterende behov.
-    // Kontrollerer både behovets ID og brukerens tilgang før oppdatering.
-     
+    /// Validerer og lagrer endringer på et eksisterende behov.
+    /// Kontrollerer både behovets ID og brukerens tilgang før oppdatering.
+    /// 
     [Authorize(Roles = AppRoles.NeedsActor + "," + AppRoles.Admin)]
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -172,9 +173,9 @@ public class NeedController : Controller
     }
 
     
-    // Viser en bekreftelsesside før sletting.
-    // Denne GET-forespørselen sletter ikke data.
-    
+    /// Viser en bekreftelsesside før sletting.
+    /// Denne GET-forespørselen sletter ikke data.
+    /// 
     [Authorize(Roles = AppRoles.NeedsActor + "," + AppRoles.Admin)]
     [HttpGet]
     public async Task<IActionResult> Delete(int id)
@@ -184,8 +185,8 @@ public class NeedController : Controller
         return CanManage(need.UserId) ? View(need) : Forbid();
     }
     
-    // Sletter behovet etter bekreftelse og ny kontroll av brukerens tilgang.
-    // Metoden mottar POST-forespørsler til Delete.
+    /// Sletter behovet etter bekreftelse og ny kontroll av brukerens tilgang.
+    /// Metoden mottar POST-forespørsler til Delete.
 
     [Authorize(Roles = AppRoles.NeedsActor + "," + AppRoles.Admin)]
     [HttpPost, ActionName("Delete")]
@@ -201,21 +202,24 @@ public class NeedController : Controller
     }
      
     
-    // Oppdaterer statusen til et behov.
-    // Løste behov kan ikke aktiveres på nytt.
+    /// Oppdaterer statusen til et behov.
+    /// Løste behov kan ikke aktiveres på nytt.
     [Authorize(Roles = AppRoles.NeedsActor + "," + AppRoles.Admin)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateStatus(int id, string status)
     {
+        // Kontrollerer at statusen er gyldig.
         if (!NeedStatuses.All.Contains(status))
             return BadRequest();
 
+        // Henter behovet fra databasen.
         var need = await _needRepository.GetByIdAsync(id);
 
         if (need is null)
             return NotFound();
 
+        // Kontrollerer at brukeren har lov til å endre behovet.
         if (!CanManage(need.UserId))
             return Forbid();
 
@@ -231,8 +235,9 @@ public class NeedController : Controller
 
 
     
-    // Felles oppslag for detalj- og bekreftelsessidene.
-    // Returnerer HTTP 404 dersom behovet ikke finnes.
+    /// Felles oppslag for detalj- og bekreftelsessidene.
+    /// Returnerer HTTP 404 dersom behovet ikke finnes.
+    /// 
     private async Task<IActionResult> ShowNeedAsync(int id, string viewName)
     {
         var need = await _needRepository.GetByIdAsync(id);
@@ -240,8 +245,9 @@ public class NeedController : Controller
     }
 
     
-    // Gjør behovstypene fra databasen om til valg i skjemaets nedtrekksliste.
-    // Typens navn vises til brukeren, mens ID-en sendes inn med skjemaet.
+    /// Gjør behovstypene fra databasen om til valg i skjemaets nedtrekksliste.
+    /// Typens navn vises til brukeren, mens ID-en sendes inn med skjemaet.
+    /// 
     private async Task LoadNeedTypesAsync(NeedViewModel model)
     {
         model.NeedTypes = (await _needRepository.GetNeedTypesAsync())
@@ -249,8 +255,9 @@ public class NeedController : Controller
     }
 
     
-    // Oppretter en behovsmodell fra skjemaet og setter den innloggede brukeren som eier.
-    // Eierens ID hentes fra innloggingen, slik at den ikke kan velges i skjemaet.
+    /// Oppretter en behovsmodell fra skjemaet og setter den innloggede brukeren som eier.
+    /// Eierens ID hentes fra innloggingen, slik at den ikke kan velges i skjemaet.
+    ///
     private Need MapNewNeed(NeedViewModel model)
     {
         var need = new Need { UserId = CurrentUserId };
@@ -258,7 +265,7 @@ public class NeedController : Controller
         return need;
     }
 
-    // Overfører et lagret behov til modellen som brukes i redigeringsskjemaet.
+    /// Overfører et lagret behov til modellen som brukes i redigeringsskjemaet.
 
     private static NeedViewModel ToViewModel(Need need) => new()
     {
@@ -278,8 +285,8 @@ public class NeedController : Controller
     };
 
     
-    // Kopierer skjemafeltene til behovsmodellen etter validering.
-    // Behovets ID og eier endres ikke av denne metoden.
+    /// Kopierer skjemafeltene til behovsmodellen etter validering.
+    /// Behovets ID og eier endres ikke av denne metoden.
     private static void Apply(NeedViewModel model, Need need)
     {
         need.NeedTypeId = model.NeedTypeId!.Value;
@@ -296,14 +303,14 @@ public class NeedController : Controller
         need.Priority = model.Priority;
     }
 
-    // Kontrollerer om brukeren eier behovet eller har administratorrollen.
-    // Brukes sammen med rollekontrollen på metodene som endrer data.
+    /// Kontrollerer om brukeren eier behovet eller har administratorrollen.
+    /// Brukes sammen med rollekontrollen på metodene som endrer data.
     private bool CanManage(string ownerId) =>
         ownerId == CurrentUserId || User.IsInRole(AppRoles.Admin);
 
     
-    // Henter brukerens ID fra identitetsopplysningene som følger innloggingen.
-    // Avbryter dersom en forventet bruker-ID mangler.
+    /// Henter brukerens ID fra identitetsopplysningene som følger innloggingen.
+    /// Avbryter dersom en forventet bruker-ID mangler.
     private string CurrentUserId =>
         User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new InvalidOperationException("Innlogget bruker mangler identifikator.");

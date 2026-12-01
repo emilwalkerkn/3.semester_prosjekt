@@ -21,24 +21,28 @@ public class OrganizationAdminController : Controller
         _userManager = userManager;
         _context = context;
     }
-    // Viser ansatte og rollene deres i administratorens egen godkjente organisasjon.
+
     [HttpGet]
     public async Task<IActionResult> Index()
     {
+        // Henter brukeren som er logget inn.
         var currentUser = await _userManager.GetUserAsync(User);
 
         if (currentUser == null)
             return Challenge();
 
+        // Administrator må tilhøre en organisasjon.
         if (currentUser.OrganizationId == null)
             return Forbid();
         
+        //Kontrollerer at organisasjonen faktisk finnes og har status "Approved"
         var organization = await _context.Organizations
             .FindAsync(currentUser.OrganizationId.Value);
 
         if (organization == null || organization.Status != "Approved")
             return Forbid();
 
+        // Henter bare ansatte fra administratorens organisasjon gjennom asp.net core identity.
         var employees = await _context.Users
             .Where(u => u.OrganizationId == currentUser.OrganizationId)
             .OrderBy(u => u.LastName)
@@ -58,34 +62,41 @@ public class OrganizationAdminController : Controller
         return View(employees);
         
     }
-    // Fjerner behovsaktørrollen fra en ansatt i administratorens egen godkjente organisasjon.
+    
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RemoveNeedsActorRole(string userId)
     {
+        // Finn administratoren som er logget inn.
         var currentUser = await _userManager.GetUserAsync(User);
 
         if (currentUser == null)
             return Challenge();
 
+        // Administratoren må tilhøre en organisasjon.
         if (currentUser.OrganizationId == null)
             return Forbid();
         
 
+        // Finn brukeren som skal miste rollen.
         var employee = await _userManager.FindByIdAsync(userId);
 
         if (employee == null)
             return NotFound();
 
+        // Sikkerhetskontroll:
+        // Ansatte i andre organisasjoner kan ikke endres selv om korrekt id sendes inn.
         if (employee.OrganizationId != currentUser.OrganizationId)
             return Forbid();
         
+        // Kontrollerer at organisasjonen finnes og er godkjent
         var organization = await _context.Organizations
             .FindAsync(currentUser.OrganizationId.Value);
 
         if (organization == null || organization.Status != "Approved")
             return Forbid();
 
+        // Sjekk at brukeren faktisk har rollen.
         if (!await _userManager.IsInRoleAsync(
                 employee, AppRoles.NeedsActor))
         {
@@ -93,6 +104,7 @@ public class OrganizationAdminController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        // Fjern kun rollen Behovsaktør.
         var result = await _userManager.RemoveFromRoleAsync(
             employee, AppRoles.NeedsActor);
 

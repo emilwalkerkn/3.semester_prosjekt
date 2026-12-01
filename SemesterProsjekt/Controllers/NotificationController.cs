@@ -6,7 +6,7 @@ using SemesterProsjekt.Data;
 
 namespace SemesterProsjekt.Controllers;
 
-// Håndterer klikk på varsler i toppmeny
+/// Håndterer klikk på varsler i toppmeny
 [Authorize]
 public class NotificationController : Controller
 {
@@ -17,7 +17,7 @@ public class NotificationController : Controller
         _notifications = notifications;
     }
 
-    // Markerer varseelet som lest og sender brukeren til riktig side
+    /// Markerer varseelet som lest og sender brukeren til riktig side
     [HttpGet]
     public async Task<IActionResult> Open(int id)
     {
@@ -29,7 +29,7 @@ public class NotificationController : Controller
             : RedirectToAction("Index", "Home");
     }
 
-    // Markerer alle varsler som lest og går tilbake til siden brukeren var på
+    /// Markerer alle varsler som lest og går tilbake til siden brukeren var på
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkAllRead(string? returnUrl)
