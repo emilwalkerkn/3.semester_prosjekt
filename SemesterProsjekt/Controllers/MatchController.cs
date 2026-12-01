@@ -144,7 +144,6 @@ public class MatchController : Controller
                     DeliveryContact = model.DeliveryContact.Trim(), Notes = model.Notes
                 });
 
-                // Varsler ressurseier om at ressurs er etterspurt.
                 await _notificationRepository.CreateAsync(
                     resource.UserId,
                     $"Ny forespørsel: «{need.Title}» ønsker ressursen «{resource.Title}».",
